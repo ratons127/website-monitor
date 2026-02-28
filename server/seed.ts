@@ -28,6 +28,7 @@ export async function seedDatabase() {
       email: "admin@zenexcloud.com",
       password: hashedPassword,
       name: "Admin User",
+      role: "admin",
     });
 
     log(`Created admin user: admin@zenexcloud.com / admin123`, "seed");

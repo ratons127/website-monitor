@@ -374,4 +374,61 @@ export function startMonitor() {
   });
 }
 
-export { sendDailyReport };
+async function sendWelcomeEmail(email: string, name: string) {
+  const htmlBody = `
+    <div style="font-family:'Inter',Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:8px">
+      <div style="background:#3b82f6;color:white;padding:16px 24px;border-radius:8px 8px 0 0;margin:-24px -24px 24px">
+        <h2 style="margin:0;font-size:18px">Welcome to ZenexCloud Monitor</h2>
+      </div>
+      <div style="background:white;padding:24px;border-radius:8px;border:1px solid #e2e8f0">
+        <h3 style="margin:0 0 12px;color:#1e293b">Hello ${name}!</h3>
+        <p style="margin:0 0 12px;color:#475569;line-height:1.6">Your account has been created on ZenexCloud Monitor. You have been automatically enrolled to receive daily reports and instant alerts for your monitored sites.</p>
+        <p style="margin:0;color:#475569;line-height:1.6">You can manage your alert preferences in the Settings page after logging in.</p>
+      </div>
+      <p style="text-align:center;margin:16px 0 0;color:#94a3b8;font-size:12px">Sent by ZenexCloud Monitor</p>
+    </div>`;
+  await sendEmailToRecipients([email], "Welcome to ZenexCloud Monitor", `Hello ${name}! Your account has been created on ZenexCloud Monitor.`, htmlBody);
+}
+
+async function sendInviteEmail(email: string, name: string, tempPassword: string) {
+  const htmlBody = `
+    <div style="font-family:'Inter',Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:8px">
+      <div style="background:#3b82f6;color:white;padding:16px 24px;border-radius:8px 8px 0 0;margin:-24px -24px 24px">
+        <h2 style="margin:0;font-size:18px">You're Invited to ZenexCloud Monitor</h2>
+      </div>
+      <div style="background:white;padding:24px;border-radius:8px;border:1px solid #e2e8f0">
+        <h3 style="margin:0 0 12px;color:#1e293b">Hello ${name}!</h3>
+        <p style="margin:0 0 16px;color:#475569;line-height:1.6">You've been invited to join ZenexCloud Monitor. Here are your login credentials:</p>
+        <div style="background:#f1f5f9;padding:16px;border-radius:8px;margin:0 0 16px">
+          <p style="margin:0 0 8px;font-size:14px"><strong>Email:</strong> ${email}</p>
+          <p style="margin:0;font-size:14px"><strong>Temporary Password:</strong> ${tempPassword}</p>
+        </div>
+        <p style="margin:0 0 12px;color:#475569;line-height:1.6">You have been automatically enrolled to receive daily reports and instant alerts. You can manage your preferences in Settings.</p>
+        <p style="margin:0;color:#ef4444;font-size:13px">Please change your password after your first login.</p>
+      </div>
+      <p style="text-align:center;margin:16px 0 0;color:#94a3b8;font-size:12px">Sent by ZenexCloud Monitor</p>
+    </div>`;
+  await sendEmailToRecipients([email], "You're Invited to ZenexCloud Monitor", `Hello ${name}! You've been invited to ZenexCloud Monitor. Email: ${email}, Temporary Password: ${tempPassword}`, htmlBody);
+}
+
+async function sendPasswordResetEmail(email: string, name: string, token: string) {
+  const htmlBody = `
+    <div style="font-family:'Inter',Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#f8fafc;border-radius:8px">
+      <div style="background:#3b82f6;color:white;padding:16px 24px;border-radius:8px 8px 0 0;margin:-24px -24px 24px">
+        <h2 style="margin:0;font-size:18px">Password Reset Request</h2>
+      </div>
+      <div style="background:white;padding:24px;border-radius:8px;border:1px solid #e2e8f0">
+        <h3 style="margin:0 0 12px;color:#1e293b">Hello ${name},</h3>
+        <p style="margin:0 0 16px;color:#475569;line-height:1.6">A password reset was requested for your account. Use the token below to reset your password:</p>
+        <div style="background:#f1f5f9;padding:16px;border-radius:8px;margin:0 0 16px;text-align:center">
+          <p style="margin:0;font-size:14px;font-family:monospace;word-break:break-all"><strong>${token}</strong></p>
+        </div>
+        <p style="margin:0 0 8px;color:#475569;line-height:1.6">This token expires in 1 hour.</p>
+        <p style="margin:0;color:#94a3b8;font-size:13px">If you didn't request this, you can safely ignore this email.</p>
+      </div>
+      <p style="text-align:center;margin:16px 0 0;color:#94a3b8;font-size:12px">Sent by ZenexCloud Monitor</p>
+    </div>`;
+  await sendEmailToRecipients([email], "ZenexCloud Monitor - Password Reset", `Hello ${name}, use this token to reset your password: ${token}. It expires in 1 hour.`, htmlBody);
+}
+
+export { sendDailyReport, sendWelcomeEmail, sendInviteEmail, sendPasswordResetEmail };

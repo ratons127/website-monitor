@@ -8,6 +8,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   password: text("password").notNull(),
   name: text("name").notNull(),
+  role: text("role").notNull().default("user"),
 });
 
 export const domains = pgTable("domains", {
@@ -49,6 +50,15 @@ export const alertRecipients = pgTable("alert_recipients", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const passwordResetTokens = pgTable("password_reset_tokens", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  token: text("token").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  used: boolean("used").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertDomainSchema = createInsertSchema(domains).omit({ id: true });
 export const insertStatusCheckSchema = createInsertSchema(statusChecks).omit({ id: true });
@@ -77,6 +87,23 @@ export const addRecipientSchema = z.object({
   name: z.string().min(1, "Name is required"),
   receiveDailyReport: z.boolean().default(true),
   receiveInstantAlerts: z.boolean().default(true),
+});
+
+export const createUserSchema = z.object({
+  email: z.string().email("Must be a valid email"),
+  name: z.string().min(1, "Name is required"),
+  role: z.enum(["admin", "user"]).default("user"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  sendInviteEmail: z.boolean().default(true),
+});
+
+export const resetPasswordRequestSchema = z.object({
+  email: z.string().email("Invalid email address"),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(1, "Token is required"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;

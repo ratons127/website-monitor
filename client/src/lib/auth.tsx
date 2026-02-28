@@ -4,13 +4,13 @@ interface AuthUser {
   id: number;
   email: string;
   name: string;
+  role: string;
 }
 
 interface AuthContextType {
   user: AuthUser | null;
   token: string | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -66,22 +66,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
   };
 
-  const register = async (email: string, password: string, name: string) => {
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, name }),
-    });
-    if (!res.ok) {
-      const data = await res.json();
-      throw new Error(data.message || "Registration failed");
-    }
-    const data = await res.json();
-    localStorage.setItem("token", data.token);
-    setToken(data.token);
-    setUser(data.user);
-  };
-
   const logout = () => {
     localStorage.removeItem("token");
     setToken(null);
@@ -89,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

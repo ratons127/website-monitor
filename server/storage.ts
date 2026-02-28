@@ -1,7 +1,7 @@
 import { eq, desc, and, gte } from "drizzle-orm";
 import { db } from "./db";
 import {
-  users, domains, statusChecks, incidents, alertRecipients,
+  users, domains, statusChecks, incidents, alertRecipients, passwordResetTokens,
   type User, type InsertUser,
   type Domain, type InsertDomain,
   type StatusCheck, type InsertStatusCheck,
@@ -14,6 +14,9 @@ export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
+  deleteUser(id: number): Promise<void>;
 
   getDomains(userId: number): Promise<Domain[]>;
   getDomain(id: number): Promise<Domain | undefined>;
@@ -37,6 +40,10 @@ export interface IStorage {
   deleteAlertRecipient(id: number): Promise<void>;
   getDailyReportRecipients(): Promise<{ email: string; name: string; userId: number }[]>;
   getInstantAlertRecipients(userId: number): Promise<{ email: string; name: string }[]>;
+
+  createPasswordResetToken(userId: number, token: string, expiresAt: Date): Promise<void>;
+  getPasswordResetToken(token: string): Promise<{ id: number; userId: number; token: string; expiresAt: Date; used: boolean } | undefined>;
+  markPasswordResetTokenUsed(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -53,6 +60,20 @@ export class DatabaseStorage implements IStorage {
   async createUser(user: InsertUser): Promise<User> {
     const [created] = await db.insert(users).values(user).returning();
     return created;
+  }
+
+  async updateUser(id: number, data: Partial<InsertUser>): Promise<User | undefined> {
+    const [updated] = await db.update(users).set(data).where(eq(users.id, id)).returning();
+    return updated;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users);
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(alertRecipients).where(eq(alertRecipients.userId, id));
+    await db.delete(users).where(eq(users.id, id));
   }
 
   async getDomains(userId: number): Promise<Domain[]> {
@@ -179,6 +200,19 @@ export class DatabaseStorage implements IStorage {
       .select({ email: alertRecipients.email, name: alertRecipients.name })
       .from(alertRecipients)
       .where(and(eq(alertRecipients.userId, userId), eq(alertRecipients.receiveInstantAlerts, true)));
+  }
+
+  async createPasswordResetToken(userId: number, token: string, expiresAt: Date): Promise<void> {
+    await db.insert(passwordResetTokens).values({ userId, token, expiresAt });
+  }
+
+  async getPasswordResetToken(token: string): Promise<{ id: number; userId: number; token: string; expiresAt: Date; used: boolean } | undefined> {
+    const [row] = await db.select().from(passwordResetTokens).where(eq(passwordResetTokens.token, token));
+    return row ? { id: row.id, userId: row.userId, token: row.token, expiresAt: row.expiresAt, used: row.used } : undefined;
+  }
+
+  async markPasswordResetTokenUsed(id: number): Promise<void> {
+    await db.update(passwordResetTokens).set({ used: true }).where(eq(passwordResetTokens.id, id));
   }
 }
 

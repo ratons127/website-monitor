@@ -12,6 +12,7 @@ import Dashboard from "@/pages/dashboard";
 import DomainsPage from "@/pages/domains-page";
 import IncidentsPage from "@/pages/incidents-page";
 import SettingsPage from "@/pages/settings-page";
+import UsersPage from "@/pages/users-page";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function Router() {
@@ -21,6 +22,7 @@ function Router() {
       <Route path="/domains" component={DomainsPage} />
       <Route path="/incidents" component={IncidentsPage} />
       <Route path="/settings" component={SettingsPage} />
+      <Route path="/users" component={UsersPage} />
       <Route component={NotFound} />
     </Switch>
   );
