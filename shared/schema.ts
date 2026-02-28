@@ -1,18 +1,75 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
   password: text("password").notNull(),
+  name: text("name").notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const domains = pgTable("domains", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  url: text("url").notNull(),
+  name: text("name").notNull(),
+  group: text("group"),
+  enabled: boolean("enabled").notNull().default(true),
+});
+
+export const statusChecks = pgTable("status_checks", {
+  id: serial("id").primaryKey(),
+  domainId: integer("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+  isUp: boolean("is_up").notNull(),
+  statusCode: integer("status_code"),
+  responseTimeMs: integer("response_time_ms"),
+  sslDaysLeft: integer("ssl_days_left"),
+  reason: text("reason"),
+  checkedAt: timestamp("checked_at").notNull().defaultNow(),
+});
+
+export const incidents = pgTable("incidents", {
+  id: serial("id").primaryKey(),
+  domainId: integer("domain_id").notNull().references(() => domains.id, { onDelete: "cascade" }),
+  oldStatus: text("old_status").notNull(),
+  newStatus: text("new_status").notNull(),
+  message: text("message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({ id: true });
+export const insertDomainSchema = createInsertSchema(domains).omit({ id: true });
+export const insertStatusCheckSchema = createInsertSchema(statusChecks).omit({ id: true });
+export const insertIncidentSchema = createInsertSchema(incidents).omit({ id: true });
+
+export const loginSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const registerSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  name: z.string().min(1, "Name is required"),
+});
+
+export const addDomainSchema = z.object({
+  url: z.string().url("Must be a valid URL"),
+  name: z.string().min(1, "Name is required"),
+  group: z.string().optional(),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type InsertDomain = z.infer<typeof insertDomainSchema>;
+export type Domain = typeof domains.$inferSelect;
+export type InsertStatusCheck = z.infer<typeof insertStatusCheckSchema>;
+export type StatusCheck = typeof statusChecks.$inferSelect;
+export type InsertIncident = z.infer<typeof insertIncidentSchema>;
+export type Incident = typeof incidents.$inferSelect;
+
+export type DomainWithStatus = Domain & {
+  latestCheck?: StatusCheck | null;
+};
