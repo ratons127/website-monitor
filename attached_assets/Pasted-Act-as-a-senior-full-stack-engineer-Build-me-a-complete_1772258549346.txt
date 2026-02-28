@@ -1,0 +1,69 @@
+Act as a senior full-stack engineer. Build me a complete, working “Website Uptime Monitor” app (ZenexCloud Monitor) using Replit.
+
+Goal:
+A web app + Android-ready PWA (works like a mobile app) where I can add website domains and see their status in a table dashboard.
+
+Tech stack (Replit friendly):
+- Frontend: React + Vite + Tailwind
+- Backend: Node.js + Express
+- Database: SQLite (with Prisma) OR simple SQLite file
+- Background checker: node-cron (runs every 1 minute)
+- HTTP checks: fetch/axios with timeout
+- Deployment: must run with one “Run” button in Replit
+
+Core Features:
+1) Auth
+- Email/password signup/login/logout (JWT)
+- One default admin user seeded for demo
+
+2) Domain Management
+- Add domain (example: https://example.com)
+- Edit / Delete domain
+- Group/tag field (optional) like “Client A”, “Server-1”
+
+3) Monitoring Logic
+For each domain, every 60 seconds:
+- Send HTTP GET request with 10s timeout
+- Save: isUp (true/false), statusCode, responseTimeMs, checkedAt
+- If SSL (https): fetch certificate expiry days left (best effort)
+- Optional keyword check: if page contains “critical error” or “Error establishing a database connection” mark as DOWN with reason
+
+4) Dashboard (Table)
+Show all domains in a table with:
+- Domain
+- Status (UP/DOWN)
+- Status code
+- Response time (ms)
+- SSL days left
+- Last checked time
+- Reason/message
+Include search + filter (All/Up/Down) + sort by response time or status.
+
+5) Alerts (simple)
+- When a site changes from UP → DOWN, send email (Nodemailer with SMTP env vars)
+- Also log alerts in an “Incidents” table (domainId, oldStatus, newStatus, time, message)
+
+6) API Endpoints
+- /api/auth/register, /api/auth/login
+- /api/domains CRUD
+- /api/status/latest (list latest status per domain)
+- /api/incidents (list)
+
+7) UI Requirements
+- Clean modern UI, responsive for mobile
+- Sidebar: Dashboard, Domains, Incidents, Settings
+- Use sample seed data: 10 demo domains
+- Show loading, empty states, and error states
+
+8) Environment Variables
+Provide a Settings page and README explaining env vars:
+- JWT_SECRET
+- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, ALERT_TO_EMAIL
+
+Deliverables:
+- Working code with clear folder structure (client/ and server/)
+- Prisma schema (if used) and migrations
+- README with: how it works, how to add domains, how to deploy, how to turn into Android app (PWA instructions)
+
+Important:
+Everything must be fully connected (frontend <-> backend <-> DB), runnable in Replit without extra manual steps.
