@@ -2,8 +2,10 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hashPassword, comparePassword, generateToken, authMiddleware, type AuthRequest } from "./auth";
-import { loginSchema, registerSchema, addDomainSchema } from "@shared/schema";
+import { loginSchema, registerSchema, addDomainSchema, addRecipientSchema } from "@shared/schema";
 import { z } from "zod";
+import { seedDatabase } from "./seed";
+import { startMonitor, sendDailyReport } from "./monitor";
 
 const updateDomainSchema = z.object({
   url: z.string().url().optional(),
@@ -11,8 +13,13 @@ const updateDomainSchema = z.object({
   group: z.string().nullable().optional(),
   enabled: z.boolean().optional(),
 });
-import { seedDatabase } from "./seed";
-import { startMonitor } from "./monitor";
+
+const updateRecipientSchema = z.object({
+  email: z.string().email().optional(),
+  name: z.string().min(1).optional(),
+  receiveDailyReport: z.boolean().optional(),
+  receiveInstantAlerts: z.boolean().optional(),
+});
 
 export async function registerRoutes(
   httpServer: Server,
@@ -158,6 +165,80 @@ export async function registerRoutes(
     try {
       const incidentList = await storage.getIncidents(req.userId!);
       return res.json(incidentList);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.get("/api/alert-recipients", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const recipients = await storage.getAlertRecipients(req.userId!);
+      return res.json(recipients);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/alert-recipients", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const parsed = addRecipientSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0].message });
+      }
+
+      const recipient = await storage.createAlertRecipient({
+        userId: req.userId!,
+        email: parsed.data.email,
+        name: parsed.data.name,
+        receiveDailyReport: parsed.data.receiveDailyReport,
+        receiveInstantAlerts: parsed.data.receiveInstantAlerts,
+      });
+
+      return res.json(recipient);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.put("/api/alert-recipients/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const recipient = await storage.getAlertRecipient(id);
+      if (!recipient || recipient.userId !== req.userId) {
+        return res.status(404).json({ message: "Recipient not found" });
+      }
+
+      const parsed = updateRecipientSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0].message });
+      }
+
+      const updated = await storage.updateAlertRecipient(id, parsed.data);
+      return res.json(updated);
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.delete("/api/alert-recipients/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const recipient = await storage.getAlertRecipient(id);
+      if (!recipient || recipient.userId !== req.userId) {
+        return res.status(404).json({ message: "Recipient not found" });
+      }
+
+      await storage.deleteAlertRecipient(id);
+      return res.json({ success: true });
+    } catch (err: any) {
+      return res.status(500).json({ message: err.message });
+    }
+  });
+
+  app.post("/api/reports/daily", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      await sendDailyReport();
+      return res.json({ success: true, message: "Daily report triggered" });
     } catch (err: any) {
       return res.status(500).json({ message: err.message });
     }

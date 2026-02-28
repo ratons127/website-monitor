@@ -1,11 +1,12 @@
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, gte } from "drizzle-orm";
 import { db } from "./db";
 import {
-  users, domains, statusChecks, incidents,
+  users, domains, statusChecks, incidents, alertRecipients,
   type User, type InsertUser,
   type Domain, type InsertDomain,
   type StatusCheck, type InsertStatusCheck,
   type Incident, type InsertIncident,
+  type AlertRecipient, type InsertAlertRecipient,
   type DomainWithStatus,
 } from "@shared/schema";
 
@@ -24,9 +25,18 @@ export interface IStorage {
   createStatusCheck(check: InsertStatusCheck): Promise<StatusCheck>;
   getLatestStatusForDomain(domainId: number): Promise<StatusCheck | undefined>;
   getDomainsWithStatus(userId: number): Promise<DomainWithStatus[]>;
+  getRecentChecksForDomain(domainId: number, minutes: number): Promise<StatusCheck[]>;
 
   createIncident(incident: InsertIncident): Promise<Incident>;
   getIncidents(userId: number): Promise<(Incident & { domainUrl?: string; domainName?: string })[]>;
+
+  getAlertRecipients(userId: number): Promise<AlertRecipient[]>;
+  getAlertRecipient(id: number): Promise<AlertRecipient | undefined>;
+  createAlertRecipient(recipient: InsertAlertRecipient): Promise<AlertRecipient>;
+  updateAlertRecipient(id: number, data: Partial<InsertAlertRecipient>): Promise<AlertRecipient | undefined>;
+  deleteAlertRecipient(id: number): Promise<void>;
+  getDailyReportRecipients(): Promise<{ email: string; name: string; userId: number }[]>;
+  getInstantAlertRecipients(userId: number): Promise<{ email: string; name: string }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -87,6 +97,15 @@ export class DatabaseStorage implements IStorage {
     return check;
   }
 
+  async getRecentChecksForDomain(domainId: number, minutes: number): Promise<StatusCheck[]> {
+    const cutoff = new Date(Date.now() - minutes * 60 * 1000);
+    return db
+      .select()
+      .from(statusChecks)
+      .where(and(eq(statusChecks.domainId, domainId), gte(statusChecks.checkedAt, cutoff)))
+      .orderBy(desc(statusChecks.checkedAt));
+  }
+
   async getDomainsWithStatus(userId: number): Promise<DomainWithStatus[]> {
     const userDomains = await this.getDomains(userId);
     const result: DomainWithStatus[] = [];
@@ -123,6 +142,43 @@ export class DatabaseStorage implements IStorage {
         domainUrl: domainMap.get(i.domainId)?.url,
         domainName: domainMap.get(i.domainId)?.name,
       }));
+  }
+
+  async getAlertRecipients(userId: number): Promise<AlertRecipient[]> {
+    return db.select().from(alertRecipients).where(eq(alertRecipients.userId, userId)).orderBy(desc(alertRecipients.createdAt));
+  }
+
+  async getAlertRecipient(id: number): Promise<AlertRecipient | undefined> {
+    const [r] = await db.select().from(alertRecipients).where(eq(alertRecipients.id, id));
+    return r;
+  }
+
+  async createAlertRecipient(recipient: InsertAlertRecipient): Promise<AlertRecipient> {
+    const [created] = await db.insert(alertRecipients).values(recipient).returning();
+    return created;
+  }
+
+  async updateAlertRecipient(id: number, data: Partial<InsertAlertRecipient>): Promise<AlertRecipient | undefined> {
+    const [updated] = await db.update(alertRecipients).set(data).where(eq(alertRecipients.id, id)).returning();
+    return updated;
+  }
+
+  async deleteAlertRecipient(id: number): Promise<void> {
+    await db.delete(alertRecipients).where(eq(alertRecipients.id, id));
+  }
+
+  async getDailyReportRecipients(): Promise<{ email: string; name: string; userId: number }[]> {
+    return db
+      .select({ email: alertRecipients.email, name: alertRecipients.name, userId: alertRecipients.userId })
+      .from(alertRecipients)
+      .where(eq(alertRecipients.receiveDailyReport, true));
+  }
+
+  async getInstantAlertRecipients(userId: number): Promise<{ email: string; name: string }[]> {
+    return db
+      .select({ email: alertRecipients.email, name: alertRecipients.name })
+      .from(alertRecipients)
+      .where(and(eq(alertRecipients.userId, userId), eq(alertRecipients.receiveInstantAlerts, true)));
   }
 }
 

@@ -39,10 +39,21 @@ export const incidents = pgTable("incidents", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const alertRecipients = pgTable("alert_recipients", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  receiveDailyReport: boolean("receive_daily_report").notNull().default(true),
+  receiveInstantAlerts: boolean("receive_instant_alerts").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true });
 export const insertDomainSchema = createInsertSchema(domains).omit({ id: true });
 export const insertStatusCheckSchema = createInsertSchema(statusChecks).omit({ id: true });
 export const insertIncidentSchema = createInsertSchema(incidents).omit({ id: true });
+export const insertAlertRecipientSchema = createInsertSchema(alertRecipients).omit({ id: true, createdAt: true });
 
 export const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -61,6 +72,13 @@ export const addDomainSchema = z.object({
   group: z.string().optional(),
 });
 
+export const addRecipientSchema = z.object({
+  email: z.string().email("Must be a valid email"),
+  name: z.string().min(1, "Name is required"),
+  receiveDailyReport: z.boolean().default(true),
+  receiveInstantAlerts: z.boolean().default(true),
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertDomain = z.infer<typeof insertDomainSchema>;
@@ -69,6 +87,8 @@ export type InsertStatusCheck = z.infer<typeof insertStatusCheckSchema>;
 export type StatusCheck = typeof statusChecks.$inferSelect;
 export type InsertIncident = z.infer<typeof insertIncidentSchema>;
 export type Incident = typeof incidents.$inferSelect;
+export type AlertRecipient = typeof alertRecipients.$inferSelect;
+export type InsertAlertRecipient = z.infer<typeof insertAlertRecipientSchema>;
 
 export type DomainWithStatus = Domain & {
   latestCheck?: StatusCheck | null;
